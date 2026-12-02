@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://mkptyoup-debug.github.io/sitemap.xml
