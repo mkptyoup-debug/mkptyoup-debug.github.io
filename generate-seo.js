@@ -13,6 +13,36 @@ const COLS = [
   { name: 'flat_glasses', kind: 'flat tempered' },
   { name: 'uv_glasses', kind: 'UV curved' }
 ];
+// Back Cover + saare Parts: inke liye alag page nahi banta, par app ke ?m=model-slug pages sitemap me jaate hain
+const EXTRA_COLS = ['backcover_glasses','parts_display','parts_battery','parts_frame','parts_backdoor','parts_ccboard','parts_middlestrip','parts_onoff','parts_fingerprint'];
+// app ka seoSlug (index.html me) jaisa hi hona chahiye
+function appNorm(s) {
+  return String(s || '').toUpperCase().replace(/[-_]+/g, ' ')
+    .replace(/(^|\s)1\s*\+/g, '$1ONEPLUS ')
+    .replace(/\+/g, ' PLUS ')
+    .replace(/\bONE\s+PLUS\b/g, 'ONEPLUS').replace(/\bREAL\s+ME\b/g, 'REALME').replace(/\bRED\s+MI\b/g, 'REDMI').replace(/\bI\s+PHONE\b/g, 'IPHONE').replace(/\bI\s+QOO\b/g, 'IQOO')
+    .replace(/\bMOTO\b/g, 'MOTOROLA')
+    .replace(/[^A-Z0-9 ]+/g, '').replace(/\s+/g, ' ').trim();
+}
+function appParse(models) {
+  if (!models) return [];
+  const arr = Array.isArray(models) ? models : [models];
+  const out = [];
+  arr.forEach(m => {
+    String(m).split(',').forEach(seg => {
+      let depth = 0, cur = '';
+      for (const ch of seg) {
+        if (ch === '(') depth++;
+        else if (ch === ')' && depth > 0) depth--;
+        if (ch === '/' && depth === 0) { if (cur.trim()) out.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      if (cur.trim()) out.push(cur.trim());
+    });
+  });
+  return out;
+}
+const appSlug = m => appNorm(m).toLowerCase().replace(/ /g, '-');
 const ROOT = __dirname;
 const TODAY = new Date().toISOString().slice(0, 10);
 
@@ -254,7 +284,24 @@ async function main() {
 
 
   // sitemap
-  const urls = [`${SITE}/`, `${SITE}/glass-guide.html`].concat(groups.map(g => `${SITE}/${g.file}`).sort());
+  // ?m=model-slug pages (app ke andar ke SEO pages): Glass + Back Cover + Parts
+  const mSlugs = new Set();
+  raw.forEach(d => appParse(d.models).forEach(x => { const k = appSlug(x); if (k.length >= 3) mSlugs.add(k); }));
+  let extraFail = localIdx > -1;
+  if (localIdx < 0) {
+    for (const c of EXTRA_COLS) {
+      try {
+        const docs = await fetchCollection(c);
+        console.log(`${c}: ${docs.length} groups`);
+        docs.forEach(d => appParse(d.models).forEach(x => { const k = appSlug(x); if (k.length >= 3) mSlugs.add(k); }));
+      } catch (e) { extraFail = true; console.log(`WARNING ${e.message} -> ${c} ke purane ?m= links rakhe ja rahe hain`); }
+    }
+  }
+  let mUrls = [...mSlugs].map(k => `${SITE}/?m=${k}`);
+  // Agar koi collection padh nahi paye to purane ?m= links mat hatao
+  if (extraFail) Object.keys(oldMod).filter(u => u.includes('/?m=')).forEach(u => { if (!mUrls.includes(u)) mUrls.push(u); });
+  mUrls = mUrls.sort();
+  const urls = [`${SITE}/`, `${SITE}/glass-guide.html`].concat(groups.map(g => `${SITE}/${g.file}`).sort()).concat(mUrls);
   const mod = u => {
     const f = u === `${SITE}/` ? null : u.replace(SITE + '/', '');
     return (f && changed.includes(f)) || !oldMod[u] ? TODAY : oldMod[u];

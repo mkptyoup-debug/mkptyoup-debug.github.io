@@ -15,8 +15,8 @@ firebase.messaging();
 // ────────────────────────────────────────────────────────────────────
 
 // Version badalte hi purana cache apne aap hat jata hai
-const CACHE_NAME = 'universal-combo-v3';
-const urlsToCache = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'universal-combo-v4';
+const urlsToCache = ['./', './index.html', './app.js', './style.css', './manifest.json'];
 
 self.addEventListener('install', function(event) {
   self.skipWaiting();
@@ -49,7 +49,7 @@ self.addEventListener('fetch', function(event) {
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  var isPage = req.mode === 'navigate' || /\.html$|\/$/.test(url.pathname);
+  var isPage = req.mode === 'navigate' || /\.html$|\.js$|\.css$|\/$/.test(url.pathname);
   var netReq = isPage ? new Request(req, {cache: 'no-store'}) : req;
 
   event.respondWith(
